@@ -214,7 +214,7 @@ func SaveCourse(course *client.GetCourseResp) error {
 	}
 
 	// 保存课程信息
-	if err := os.WriteFile("course.json", bytes, 0666); err != nil {
+	if err := os.WriteFile("course.json", bytes, 0600); err != nil {
 		return err
 	}
 

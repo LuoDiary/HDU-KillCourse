@@ -8,6 +8,7 @@ config.json
 config.example copy.json
 course.json
 ClientBodyConfig.json
+.hdu_killcourse.key
 
 # 日志文件忽略
 log_files/

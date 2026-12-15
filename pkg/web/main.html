@@ -67,6 +67,13 @@
             background-color: #aaa;
             cursor: not-allowed;
         }
+        .secret-clear-label {
+            display: none;
+            margin-top: 6px;
+            font-weight: normal;
+            font-size: 13px;
+            color: #666;
+        }
         .footer {
             text-align: center;
             margin-top: 20px;
@@ -94,7 +101,10 @@
                 </div>
                 <div class="form-group">
                     <label for="casPassword">CAS 登录密码</label>
-                    <input type="text" id="casPassword" name="casPassword" value="xxxxxxxx">
+                    <input type="password" id="casPassword" name="casPassword" value="" autocomplete="off" placeholder="请输入 CAS 登录密码">
+                    <label class="secret-clear-label" id="casPasswordClearLabel">
+                        <input type="checkbox" id="casPasswordClear"> 清除已保存的 CAS 密码
+                    </label>
                 </div>
             </div>
             <div class="form-group">
@@ -120,7 +130,10 @@
                 </div>
                 <div class="form-group">
                     <label for="newjwPassword">NewJW 登录密码</label>
-                    <input type="text" id="newjwPassword" name="newjwPassword" value="xxxxxxxx">
+                    <input type="password" id="newjwPassword" name="newjwPassword" value="" autocomplete="off" placeholder="请输入 NewJW 登录密码">
+                    <label class="secret-clear-label" id="newjwPasswordClearLabel">
+                        <input type="checkbox" id="newjwPasswordClear"> 清除已保存的 NewJW 密码
+                    </label>
                 </div>
 
                 <hr style="border: 1px solid #ccc; margin: 20px 0;">
@@ -137,12 +150,15 @@
             <div class="form-group" id="cookiesGroup" style="display: block;">
                 <div class="form-group">
                     <label for="JSESSIONID">JSESSIONID</label>
-                    <input type="text" id="JSESSIONID" name="JSESSIONID" value="">
+                    <input type="password" id="JSESSIONID" name="JSESSIONID" value="" autocomplete="off">
                 </div>
                 <div class="form-group">
                     <label for="route">Route</label>
-                    <input type="text" id="route" name="route" value="">
+                    <input type="password" id="route" name="route" value="" autocomplete="off">
                 </div>
+                <label class="secret-clear-label" id="cookiesClearLabel">
+                    <input type="checkbox" id="cookiesClear"> 清除已保存的 Cookies
+                </label>
             </div>
 
             <hr style="border: 1px solid #ccc; margin: 20px 0;">
@@ -229,7 +245,10 @@
                     </div>
                     <div class="form-group">
                         <label for="smtpPassword">SMTP 密码</label>
-                        <input type="text" id="smtpPassword" name="smtpPassword" value="xxxxxxxx">
+                        <input type="password" id="smtpPassword" name="smtpPassword" value="" autocomplete="off" placeholder="请输入 SMTP 授权码/密码">
+                        <label class="secret-clear-label" id="smtpPasswordClearLabel">
+                            <input type="checkbox" id="smtpPasswordClear"> 清除已保存的 SMTP 密码
+                        </label>
                     </div>
                     <div class="form-group">
                         <label for="smtpTo">发送目标邮箱</label>
@@ -258,23 +277,61 @@
     </div>
 
     <script>
-        // 课程设置  添加行课程
-        function addCourseRow() {
-            const courseContainer = document.getElementById('courseContainer');
+        function createCourseRow(courseId, checked) {
             const newRow = document.createElement('div');
             newRow.className = 'course-row';
             newRow.style = 'display: flex; align-items: center; margin-bottom: 10px;';
-            newRow.innerHTML = `
-                <input type="text" class="course-input" placeholder="输入课程教学班名称，例如(2024-2025-1)-C2092011-01" style="flex: 1; margin-right: 10px;">
-                <label  style="margin-right: 10px;">
-                    <input type="checkbox" class="course-checkbox" checked>
-                    打勾为选课,反之退课
-                </label>
-                <button type="button" class="course-sort-button move-up" onclick="moveCourseRow(this, -1)" title="上移" aria-label="上移课程">↑</button>
-                <button type="button" class="course-sort-button move-down" onclick="moveCourseRow(this, 1)" title="下移" aria-label="下移课程">↓</button>
-                <button type="button" onclick="deleteCourseRow(this)" style="padding: 5px 10px; font-size: 14px; width: auto;">删除</button>
-            `;
-            courseContainer.appendChild(newRow);
+
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'course-input';
+            input.placeholder = '输入课程教学班名称，例如(2024-2025-1)-C2092011-01';
+            input.style = 'flex: 1; margin-right: 10px;';
+            input.value = courseId || '';
+
+            const label = document.createElement('label');
+            label.style = 'margin-right: 10px;';
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'course-checkbox';
+            checkbox.checked = Boolean(checked);
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode(' 打勾为选课,反之退课'));
+
+            const upBtn = document.createElement('button');
+            upBtn.type = 'button';
+            upBtn.className = 'course-sort-button move-up';
+            upBtn.title = '上移';
+            upBtn.setAttribute('aria-label', '上移课程');
+            upBtn.textContent = '↑';
+            upBtn.onclick = function () { moveCourseRow(this, -1); };
+
+            const downBtn = document.createElement('button');
+            downBtn.type = 'button';
+            downBtn.className = 'course-sort-button move-down';
+            downBtn.title = '下移';
+            downBtn.setAttribute('aria-label', '下移课程');
+            downBtn.textContent = '↓';
+            downBtn.onclick = function () { moveCourseRow(this, 1); };
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.style = 'padding: 5px 10px; font-size: 14px; width: auto;';
+            delBtn.textContent = '删除';
+            delBtn.onclick = function () { deleteCourseRow(this); };
+
+            newRow.appendChild(input);
+            newRow.appendChild(label);
+            newRow.appendChild(upBtn);
+            newRow.appendChild(downBtn);
+            newRow.appendChild(delBtn);
+            return newRow;
+        }
+
+        // 课程设置  添加行课程
+        function addCourseRow() {
+            const courseContainer = document.getElementById('courseContainer');
+            courseContainer.appendChild(createCourseRow('', true));
             updateCourseSortButtons();
         }
 
@@ -360,6 +417,133 @@
             smtpGroup.style.display = smtpEnabled.checked ? 'block' : 'none';
         }
 
+        function configureSecretField(inputId, clearLabelId, clearCheckboxId, isSet, savedPlaceholder, defaultPlaceholder) {
+            const input = document.getElementById(inputId);
+            const clearLabel = document.getElementById(clearLabelId);
+            const clearCheckbox = document.getElementById(clearCheckboxId);
+            input.value = '';
+            input.dataset.keep = isSet ? '1' : '0';
+            input.placeholder = isSet ? savedPlaceholder : defaultPlaceholder;
+            clearCheckbox.checked = false;
+            clearLabel.style.display = isSet ? 'block' : 'none';
+            input.oninput = function () {
+                if (input.value !== '') {
+                    clearCheckbox.checked = false;
+                }
+            };
+        }
+
+        function shouldKeepSecret(inputId, clearCheckboxId) {
+            const input = document.getElementById(inputId);
+            const clearCheckbox = document.getElementById(clearCheckboxId);
+            return input.dataset.keep === '1' && !clearCheckbox.checked && input.value === '';
+        }
+
+        function loadConfigFromServer() {
+            fetch('/getConfig', {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json'
+                }
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.text().then(msg => {
+                        throw new Error(msg || '获取配置失败！');
+                    });
+                }
+                return response.json();
+            })
+            .then(config => {
+                // 填充 CAS 登录数据
+                document.getElementById('casUsername').value = config.cas_login.username || '';
+                configureSecretField(
+                    'casPassword',
+                    'casPasswordClearLabel',
+                    'casPasswordClear',
+                    Boolean(config.cas_password_set),
+                    '已安全保存（留空保持不变，输入新密码则覆盖）',
+                    '请输入 CAS 登录密码'
+                );
+                document.getElementById('dingDingQrLoginEnabled').checked = config.cas_login.dingDingQrLoginEnabled === "1";
+                document.getElementById('casPriority').checked = config.cas_login.level === "0";
+
+                // 填充 NewJW 登录数据
+                document.getElementById('newjwUsername').value = config.newjw_login.username || '';
+                configureSecretField(
+                    'newjwPassword',
+                    'newjwPasswordClearLabel',
+                    'newjwPasswordClear',
+                    Boolean(config.newjw_password_set),
+                    '已安全保存（留空保持不变，输入新密码则覆盖）',
+                    '请输入 NewJW 登录密码'
+                );
+                document.getElementById('newjwPriority').checked = config.newjw_login.level === "0";
+
+                // 填充 Cookies 数据
+                const cookiesSet = Boolean(config.cookies_set);
+                const jsessionInput = document.getElementById('JSESSIONID');
+                const routeInput = document.getElementById('route');
+                const cookiesClearLabel = document.getElementById('cookiesClearLabel');
+                const cookiesClear = document.getElementById('cookiesClear');
+                jsessionInput.value = '';
+                routeInput.value = '';
+                jsessionInput.dataset.keep = cookiesSet ? '1' : '0';
+                jsessionInput.placeholder = cookiesSet ? '已安全保存（留空保持不变）' : '';
+                routeInput.placeholder = cookiesSet ? '已安全保存（留空保持不变）' : '';
+                cookiesClear.checked = false;
+                cookiesClearLabel.style.display = cookiesSet ? 'block' : 'none';
+                document.getElementById('cookiesEnabled').checked = config.cookies.enabled === "1";
+
+                // 填充 User-Agent
+                document.getElementById('userAgent').value = config.user_agent || '';
+
+                // 填充学年学期数据
+                document.getElementById('xueNian').value = config.time.XueNian || '';
+                document.getElementById('xueQi').value = config.time.XueQi || '';
+
+                // 填充课程数据（使用 DOM 属性赋值，避免 HTML 注入）
+                const courseContainer = document.getElementById('courseContainer');
+                courseContainer.innerHTML = ''; // 清空现有课程行
+                (config.course || []).forEach(([courseId, enabled]) => {
+                    courseContainer.appendChild(createCourseRow(courseId, enabled === "1"));
+                });
+                updateCourseSortButtons();
+
+                // 填充蹲课设置数据
+                document.getElementById('waitCoursePriority').checked = config.wait_course.enabled === "1";
+                document.getElementById('interval').value = config.wait_course.interval || '';
+
+                // 填充 SMTP 数据
+                document.getElementById('smtpHost').value = config.smtp_email.host || '';
+                document.getElementById('smtpUsername').value = config.smtp_email.username || '';
+                configureSecretField(
+                    'smtpPassword',
+                    'smtpPasswordClearLabel',
+                    'smtpPasswordClear',
+                    Boolean(config.smtp_password_set),
+                    '已安全保存（留空保持不变，输入新密码则覆盖）',
+                    '请输入 SMTP 授权码/密码'
+                );
+                document.getElementById('smtpTo').value = config.smtp_email.to || '';
+                document.getElementById('smtpEnabled').checked = config.smtp_email.enabled === "1";
+
+                // 填充开始时间数据
+                document.getElementById('startTime').value = config.start_time || '';
+
+                // 初始化显示状态
+                toggleCasLoginVisibility();
+                toggleCookiesVisibility();
+                toggleIntervalVisibility();
+                toggleSmtpVisibility();
+            })
+            .catch(error => {
+                console.error('获取配置失败:', error);
+                alert('获取配置失败: ' + (error.message || '网络错误，请稍后再试！'));
+            });
+        }
+
         // 提交配置
         function submitConfig() {
             const courseRows = document.querySelectorAll('.course-row');
@@ -375,6 +559,13 @@
                 }
             });
 
+            const jsessionVal = document.getElementById('JSESSIONID').value;
+            const routeVal = document.getElementById('route').value;
+            const keepCookies = document.getElementById('JSESSIONID').dataset.keep === '1' &&
+                !document.getElementById('cookiesClear').checked &&
+                jsessionVal === '' &&
+                routeVal === '';
+
             const config = {
                 cas_login: {
                     username: document.getElementById('casUsername').value,
@@ -388,8 +579,8 @@
                     level: document.getElementById('newjwPriority').checked ? "0" : "1"
                 },
                 cookies: {
-                    JSESSIONID: document.getElementById('JSESSIONID').value,
-                    route: document.getElementById('route').value,
+                    JSESSIONID: jsessionVal,
+                    route: routeVal,
                     enabled: document.getElementById('cookiesEnabled').checked ? "1" : "0"
                 },
                 user_agent: document.getElementById('userAgent').value,
@@ -400,7 +591,7 @@
                 course: Array.from(courses),
                 wait_course: {
                     enabled: document.getElementById('waitCoursePriority').checked ? "1" : "0",
-                    interval: parseInt(document.getElementById('interval').value)
+                    interval: parseInt(document.getElementById('interval').value, 10) || 0
                 },
                 smtp_email: {
                     host: document.getElementById('smtpHost').value,
@@ -409,19 +600,26 @@
                     to: document.getElementById('smtpTo').value,
                     enabled: document.getElementById('smtpEnabled').checked ? "1" : "0"
                 },
-                start_time: document.getElementById('startTime').value
+                start_time: document.getElementById('startTime').value,
+                keep_cas_password: shouldKeepSecret('casPassword', 'casPasswordClear'),
+                keep_newjw_password: shouldKeepSecret('newjwPassword', 'newjwPasswordClear'),
+                keep_cookies: keepCookies,
+                keep_smtp_password: shouldKeepSecret('smtpPassword', 'smtpPasswordClear')
             };
 
             fetch('/saveConfig', {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: {
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'HDU-KillCourse'
                 },
                 body: JSON.stringify(config)
             })
             .then(response => {
                 if (response.ok) {
                     alert('配置文件保存成功！');
+                    loadConfigFromServer();
                 } else {
                     response.text().then(msg => {
                         alert(msg || '保存失败！');
@@ -430,96 +628,12 @@
             })
             .catch(error => {
                 console.error('保存失败:', error);
-                alert('保存失败:', error.message || '网络错误，请稍后再试！');
+                alert('保存失败: ' + (error.message || '网络错误，请稍后再试！'));
             });
         }
 
         // 页面加载时自动获取数据并填充
-        window.onload = function () {
-            fetch('/getConfig', {
-                method: 'GET',
-                headers: {
-                    'Content-Type': 'application/json'
-                }
-            })
-            .then(response => {
-                if (!response.ok) {
-                    return response.text().then(msg => {
-                        throw new Error(msg || '获取配置失败！');
-                    });
-                }
-                return response.json();
-            })
-            .then(config => {
-                // 填充 CAS 登录数据
-                document.getElementById('casUsername').value = config.cas_login.username || '';
-                document.getElementById('casPassword').value = config.cas_login.password || '';
-                document.getElementById('dingDingQrLoginEnabled').checked = config.cas_login.dingDingQrLoginEnabled === "1";
-                document.getElementById('casPriority').checked = config.cas_login.level === "0";
-
-                // 填充 NewJW 登录数据
-                document.getElementById('newjwUsername').value = config.newjw_login.username || '';
-                document.getElementById('newjwPassword').value = config.newjw_login.password || '';
-                document.getElementById('newjwPriority').checked = config.newjw_login.level === "0";
-
-                // 填充 Cookies 数据
-                document.getElementById('JSESSIONID').value = config.cookies.JSESSIONID || '';
-                document.getElementById('route').value = config.cookies.route || '';
-                document.getElementById('cookiesEnabled').checked = config.cookies.enabled === "1";
-
-                // 填充 User-Agent
-                document.getElementById('userAgent').value = config.user_agent || '';
-
-                // 填充学年学期数据
-                document.getElementById('xueNian').value = config.time.XueNian || '';
-                document.getElementById('xueQi').value = config.time.XueQi || '';
-
-                // 填充课程数据
-                const courseContainer = document.getElementById('courseContainer');
-                courseContainer.innerHTML = ''; // 清空现有课程行
-                (config.course || []).forEach(([courseId, enabled]) => {
-                    const newRow = document.createElement('div');
-                    newRow.className = 'course-row';
-                    newRow.style = 'display: flex; align-items: center; margin-bottom: 10px;';
-                    newRow.innerHTML = `
-                        <input type="text" class="course-input" value="${courseId}" style="flex: 1; margin-right: 10px;">
-                        <label style="margin-right: 10px;">
-                            <input type="checkbox" class="course-checkbox" ${enabled === "1" ? 'checked' : ''}>
-                            打勾为选课,反之退课
-                        </label>
-                        <button type="button" class="course-sort-button move-up" onclick="moveCourseRow(this, -1)" title="上移" aria-label="上移课程">↑</button>
-                        <button type="button" class="course-sort-button move-down" onclick="moveCourseRow(this, 1)" title="下移" aria-label="下移课程">↓</button>
-                        <button type="button" onclick="deleteCourseRow(this)" style="padding: 5px 10px; font-size: 14px; width: auto;">删除</button>
-                    `;
-                    courseContainer.appendChild(newRow);
-                });
-                updateCourseSortButtons();
-
-                // 填充蹲课设置数据
-                document.getElementById('waitCoursePriority').checked = config.wait_course.enabled === "1";
-                document.getElementById('interval').value = config.wait_course.interval || '';
-
-                // 填充 SMTP 数据
-                document.getElementById('smtpHost').value = config.smtp_email.host || '';
-                document.getElementById('smtpUsername').value = config.smtp_email.username || '';
-                document.getElementById('smtpPassword').value = config.smtp_email.password || '';
-                document.getElementById('smtpTo').value = config.smtp_email.to || '';
-                document.getElementById('smtpEnabled').checked = config.smtp_email.enabled === "1";
-
-                // 填充开始时间数据
-                document.getElementById('startTime').value = config.start_time || '';
-
-                // 初始化显示状态
-                toggleCasLoginVisibility();
-                toggleCookiesVisibility();
-                toggleIntervalVisibility();
-                toggleSmtpVisibility();
-            })
-            .catch(error => {
-                console.error('获取配置失败:', error);
-                alert('获取配置失败:', error || '网络错误，请稍后再试！');
-            });
-        };
+        window.onload = loadConfigFromServer;
 
     </script>
 </body>

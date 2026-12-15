@@ -281,7 +281,7 @@ func SaveClientBodyConfig(c *client.Client) error {
 		return err
 	}
 
-	err = os.WriteFile("ClientBodyConfig.json", bytes, 0666)
+	err = os.WriteFile("ClientBodyConfig.json", bytes, 0600)
 	if err != nil {
 		return err
 	}

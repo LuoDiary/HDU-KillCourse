@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/cr4n5/HDU-KillCourse/log"
+	"github.com/cr4n5/HDU-KillCourse/util"
 	"github.com/iancoleman/orderedmap"
 )
 
@@ -67,6 +68,63 @@ type SmtpEmail struct {
 	Enabled  string `json:"enabled"`
 }
 
+// IsConfiguredSecret reports whether a credential field holds a real configured value.
+func IsConfiguredSecret(v string) bool {
+	return v != "" && v != "xxxxxxxx"
+}
+
+func maskSecret(v string) string {
+	if !IsConfiguredSecret(v) {
+		return "[未配置]"
+	}
+	return "******"
+}
+
+func (cfg *Config) secretFields() []*string {
+	return []*string{
+		&cfg.CasLogin.Password,
+		&cfg.NewjwLogin.Password,
+		&cfg.SmtpEmail.Password,
+		&cfg.Cookies.JSESSIONID,
+		&cfg.Cookies.Route,
+	}
+}
+
+func (cfg *Config) decryptSecrets() (bool, error) {
+	needsMigration := false
+	for _, field := range cfg.secretFields() {
+		val := *field
+		if val == "" {
+			continue
+		}
+		if util.IsEncrypted(val) {
+			plain, err := util.DecryptSecret(val)
+			if err != nil {
+				return false, err
+			}
+			*field = plain
+		} else if IsConfiguredSecret(val) {
+			needsMigration = true
+		}
+	}
+	return needsMigration, nil
+}
+
+func (cfg *Config) cloneWithEncryptedSecrets() (*Config, error) {
+	cloned := *cfg
+	for _, field := range cloned.secretFields() {
+		if !IsConfiguredSecret(*field) {
+			continue
+		}
+		enc, err := util.EncryptSecret(*field)
+		if err != nil {
+			return nil, err
+		}
+		*field = enc
+	}
+	return &cloned, nil
+}
+
 func InitCfg() (*Config, error) {
 	// 读取配置文件
 	bytes, err := os.ReadFile("config.json")
@@ -80,12 +138,24 @@ func InitCfg() (*Config, error) {
 		return nil, err
 	}
 
+	needsMigration, err := cfg.decryptSecrets()
+	if err != nil {
+		return nil, err
+	}
+
 	// 验证配置文件
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
 
-	// 打印配置文件
+	// 自动将旧版明文凭据迁移为加密存储
+	if needsMigration {
+		if err := SaveConfig(&cfg); err != nil {
+			return nil, err
+		}
+	}
+
+	// 打印配置文件（敏感凭据已脱敏）
 	cfg.PrintConfig()
 
 	return &cfg, nil
@@ -136,9 +206,11 @@ func LoadConfig() (*Config, error) {
 	// 读取配置文件
 	bytes, err := os.ReadFile("config.json")
 	if err != nil {
-		log.Error("读取配置文件失败: ", err)
-		log.Info("使用默认配置文件")
-		// 如果读取失败，则使用默认配置文件
+		if !os.IsNotExist(err) {
+			log.Error("读取配置文件失败: ", err)
+			return nil, err
+		}
+		log.Info("未找到config.json，使用默认配置文件")
 		bytes = []byte(DefaultConfig)
 	}
 	// 解析配置文件
@@ -147,12 +219,16 @@ func LoadConfig() (*Config, error) {
 		log.Error("解析配置文件失败: ", err)
 		return nil, err
 	}
+	if _, err := cfg.decryptSecrets(); err != nil {
+		log.Error("解密配置文件凭据失败: ", err)
+		return nil, err
+	}
 	return &cfg, nil
 }
 
 // Validate 验证配置文件
 func (cfg *Config) Validate() error {
-	if (cfg.CasLogin.Username == "" || cfg.CasLogin.Password == "") && (cfg.NewjwLogin.Username == "" || cfg.NewjwLogin.Password == "") {
+	if cfg.CasLogin.DingDingQrLoginEnabled != "1" && (cfg.CasLogin.Username == "" || cfg.CasLogin.Password == "") && (cfg.NewjwLogin.Username == "" || cfg.NewjwLogin.Password == "") {
 		return errors.New("用户名或密码为空")
 	}
 	if cfg.Time.XueNian == "" || cfg.Time.XueQi == "" {
@@ -200,12 +276,12 @@ func (cfg *Config) PrintConfig() {
 
 	log.Info(log.InfoColor("CasLogin:"))
 	log.Info("  Username: ", cfg.CasLogin.Username)
-	log.Info("  Password: ", cfg.CasLogin.Password)
+	log.Info("  Password: ", maskSecret(cfg.CasLogin.Password))
 	log.Info("  DingDingQrLoginEnabled: ", cfg.CasLogin.DingDingQrLoginEnabled)
 	log.Info("  Level: ", cfg.CasLogin.Level)
 	log.Info(log.InfoColor("NewjwLogin:"))
 	log.Info("  Username: ", cfg.NewjwLogin.Username)
-	log.Info("  Password: ", cfg.NewjwLogin.Password)
+	log.Info("  Password: ", maskSecret(cfg.NewjwLogin.Password))
 	log.Info("  Level: ", cfg.NewjwLogin.Level)
 	log.Info(log.InfoColor("XueNian: "), cfg.Time.XueNian)
 	log.Info(log.InfoColor("XueQi: "), cfg.Time.XueQi)
@@ -216,7 +292,7 @@ func (cfg *Config) PrintConfig() {
 	if cfg.SmtpEmail.Enabled == "1" {
 		log.Info("  Host: ", cfg.SmtpEmail.Host)
 		log.Info("  Username: ", cfg.SmtpEmail.Username)
-		log.Info("  Password: ", cfg.SmtpEmail.Password)
+		log.Info("  Password: ", maskSecret(cfg.SmtpEmail.Password))
 		log.Info("  To: ", cfg.SmtpEmail.To)
 	} else {
 		log.Info("  SmtpEmailEnabled: ", cfg.SmtpEmail.Enabled)
@@ -232,16 +308,21 @@ func (cfg *Config) PrintConfig() {
 	log.Info("")
 }
 
-// SaveConfig 保存配置文件
+// SaveConfig 保存配置文件（敏感凭据自动加密并使用 0600 权限保存）
 func SaveConfig(cfg *Config) error {
+	encryptedCfg, err := cfg.cloneWithEncryptedSecrets()
+	if err != nil {
+		return err
+	}
+
 	// 转换为json
-	bytes, err := json.MarshalIndent(cfg, "", "    ")
+	bytes, err := json.MarshalIndent(encryptedCfg, "", "    ")
 	if err != nil {
 		return err
 	}
 
 	// 保存配置文件
-	if err := os.WriteFile("config.json", bytes, 0666); err != nil {
+	if err := os.WriteFile("config.json", bytes, 0600); err != nil {
 		return err
 	}
 

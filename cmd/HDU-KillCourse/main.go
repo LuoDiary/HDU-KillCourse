@@ -32,10 +32,18 @@ func main() {
 	// 检查版本更新
 	go version.VersionUpdate()
 
-	// 启动web服务器编辑配置
-	go web.StartWebServer()
-	log.Info("按下Enter继续，或在web界面编辑配置文件...")
+	// 启动仅限本机且带鉴权的web服务器编辑配置
+	stopWeb, err := web.StartWebServer()
+	if err != nil {
+		log.Error("启动Web配置服务器失败: ", err)
+	} else {
+		defer stopWeb()
+	}
+	log.Info("按下Enter继续（将关闭Web配置服务），或在web界面编辑配置文件...")
 	fmt.Scanln()
+	if stopWeb != nil {
+		stopWeb()
+	}
 
 	// 读取配置文件
 	log.Info("开始读取配置文件...")

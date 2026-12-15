@@ -52,6 +52,34 @@ func NewClient(cfg *config.Config) *Client {
 	}
 }
 
+func sanitizeHeaders(headers http.Header) http.Header {
+	cloned := headers.Clone()
+	for _, key := range []string{"Cookie", "Set-Cookie", "Authorization", "X-Auth-Token"} {
+		if cloned.Get(key) != "" {
+			cloned.Set(key, "[REDACTED]")
+		}
+	}
+	return cloned
+}
+
+func sanitizeFormData(formData string) string {
+	values, err := url.ParseQuery(formData)
+	if err != nil {
+		return formData
+	}
+	modified := false
+	for _, key := range []string{"password", "mm", "csrftoken"} {
+		if values.Has(key) {
+			values.Set(key, "[REDACTED]")
+			modified = true
+		}
+	}
+	if !modified {
+		return formData
+	}
+	return values.Encode()
+}
+
 func (c *Client) Get(url string, headers map[string]string) ([]byte, int, error) {
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -76,10 +104,10 @@ func (c *Client) Get(url string, headers map[string]string) ([]byte, int, error)
 	}
 
 	if !vars.NoDebugUrl[url] {
-		// 保存请求响应日志
+		// 保存请求响应日志（已脱敏 Cookie / Authorization）
 		log.Debug(fmt.Sprintf("Request URL: %s [GET]\nRequest Headers: %v\nResponseCode: %d\nResponse: %s",
 			req.URL.String(),
-			req.Header,
+			sanitizeHeaders(req.Header),
 			resp.StatusCode,
 			string(result)))
 	}
@@ -112,11 +140,11 @@ func (c *Client) Post(url string, formData string, headers map[string]string) ([
 	}
 
 	if !vars.NoDebugUrl[url] {
-		// 保存请求响应日志
+		// 保存请求响应日志（已脱敏敏感字段）
 		log.Debug(fmt.Sprintf("Request URL: %s [POST]\nRequest Headers: %v\nRequest Body: %s\nResponseCode: %d\nResponse: %s",
 			req.URL.String(),
-			req.Header,
-			formData,
+			sanitizeHeaders(req.Header),
+			sanitizeFormData(formData),
 			resp.StatusCode,
 			string(result)))
 	}
